@@ -43,6 +43,19 @@ docker run --rm -p 8000:8000 \
 | GET | `/incidents?limit=&offset=` | Incidents, newest first |
 | GET | `/metrics/summary?window_minutes=` | Per-endpoint requests, 5xx rate, average and p95 latency |
 | GET | `/dashboard` | Opens the monitoring dashboard |
+## Dashboard
+
+The project includes a web-based monitoring dashboard built with HTML, CSS and JavaScript.
+
+**Features:**
+- Service health monitoring with 10-second auto-refresh
+- Request counts and 5xx error rates
+- Average and p95 latency metrics
+- Automatic anomaly and incident detection
+- Root cause analysis and troubleshooting runbooks
+- Manual log ingestion through the dashboard
+
+**Access:** `http://127.0.0.1:8000/dashboard`
 
 ## Configuration
 
