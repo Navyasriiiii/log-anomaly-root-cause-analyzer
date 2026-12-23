@@ -56,6 +56,7 @@ The project includes a web-based monitoring dashboard built with HTML, CSS and J
 - Manual log ingestion through the dashboard
 
 **Access:** `http://127.0.0.1:8000/dashboard`
+![Project Dashboard](screenshots/127.0.0.1_8000_dashboard.png)
 
 ## Configuration
 
