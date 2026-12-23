@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log anomaly dashboard</title>
+  <!-- Tailwind compiles classes in the browser: fine for a demo, not for production. -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.13"></script>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-900">
+  <header class="bg-slate-900 text-white">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4">
+      <div>
+        <h1 class="text-xl font-semibold">Log Anomaly &amp; Root Cause Analyzer</h1>
+        <p class="mt-1 flex items-center gap-2 text-sm text-slate-300">
+          <span id="health-dot" class="h-2.5 w-2.5 rounded-full bg-slate-400"></span>
+          <span id="health-text">Checking system status…</span>
+          <span id="updated" class="text-slate-400"></span>
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-4">
+        <label class="flex cursor-pointer items-center gap-2 text-sm">
+          <input id="auto-refresh" type="checkbox" class="h-4 w-4 accent-amber-400">
+          Auto-refresh (10 s)
+        </label>
+        <button id="ingest" type="button"
+          class="cursor-pointer rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-amber-300 disabled:cursor-wait disabled:opacity-60">
+          Trigger Log Ingestion
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl space-y-8 px-4 py-6">
+    <p id="error" class="hidden rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"></p>
+
+    <section>
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-lg font-semibold">Service metrics</h2>
+        <label class="text-sm text-slate-600">Time range
+          <select id="range" class="ml-1 rounded border border-slate-300 bg-white px-2 py-1">
+            <option value="">All data</option>
+            <option value="60">Last 60 minutes</option>
+            <option value="15">Last 15 minutes</option>
+            <option value="5">Last 5 minutes</option>
+          </select>
+        </label>
+      </div>
+      <div class="overflow-x-auto rounded-xl bg-white shadow">
+        <table class="w-full text-sm">
+          <thead class="bg-slate-50 text-left text-slate-500">
+            <tr>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3">Service / endpoint</th>
+              <th class="px-4 py-3 text-right">Requests</th>
+              <th class="px-4 py-3 text-right">5xx errors</th>
+              <th class="px-4 py-3 text-right">Error rate</th>
+              <th class="px-4 py-3 text-right">Avg latency</th>
+              <th class="px-4 py-3 text-right">p95 latency</th>
+            </tr>
+          </thead>
+          <tbody id="metrics"></tbody>
+        </table>
+      </div>
+      <p class="mt-2 text-xs text-slate-500">Red means error rate above 5% or p95 above 500 ms in the selected range.</p>
+    </section>
+
+    <section>
+      <h2 class="mb-3 text-lg font-semibold">Detected incidents <span id="incident-count" class="text-slate-500"></span></h2>
+      <div id="incidents" class="grid gap-4 md:grid-cols-2"></div>
+    </section>
+  </main>
+
+  <div id="toasts" aria-live="polite" class="fixed right-4 bottom-4 z-10 w-80 space-y-2"></div>
+
+  <script>
+    "use strict";
+
+    // Keep these equal to DetectorConfig in app/detector.py.
+    const ERROR_RATE_LIMIT_PCT = 5;
+    const P95_LIMIT_MS = 500;
+    const REFRESH_MS = 10000;
+
+    const $ = (id) => document.getElementById(id);
+    let timer = null;
+    let latestLoad = 0;
+
+    // Log content is untrusted, so data is only ever set with textContent, never innerHTML.
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    async function getJson(url, options) {
+      const response = await fetch(url, { cache: "no-store", ...options });
+      if (!response.ok) throw new Error(`${url} returned HTTP ${response.status}`);
+      return response.json();
+    }
+
+    function toast(title, detail, ok = true) {
+      const box = el("div", `rounded-lg border-l-4 bg-white p-3 shadow-lg ${ok ? "border-green-500" : "border-red-500"}`);
+      box.append(el("p", "text-sm font-semibold", title), el("p", "text-sm text-slate-600", detail));
+      $("toasts").append(box);
+      setTimeout(() => box.remove(), 6000);
+    }
+
+    async function loadHealth() {
+      let healthy = false;
+      try {
+        healthy = (await getJson("/health")).status === "ok";
+      } catch { /* shown as unhealthy below */ }
+      $("health-dot").className = `h-2.5 w-2.5 rounded-full ${healthy ? "bg-green-400" : "bg-red-500"}`;
+      $("health-text").textContent = healthy ? "System healthy" : "System unavailable";
+    }
+
+    function renderMetrics(rows) {
+      const body = $("metrics");
+      body.replaceChildren();
+      if (!rows.length) {
+        const cell = el("td", "px-4 py-6 text-center text-slate-500", "No data in this range. Generate logs, then trigger ingestion.");
+        cell.colSpan = 7;
+        const row = el("tr");
+        row.append(cell);
+        body.append(row);
+        return;
+      }
+      for (const m of rows) {
+        const errorBad = m.error_rate_pct > ERROR_RATE_LIMIT_PCT;
+        const latencyBad = m.p95_latency_ms > P95_LIMIT_MS;
+        const bad = errorBad || latencyBad;
+        const tr = el("tr", `border-t border-slate-100 ${bad ? "bg-red-50" : ""}`);
+
+        const badge = el("span",
+          `inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold ${bad ? "bg-red-100 text-red-800" : "bg-green-100 text-green-800"}`,
+          bad ? "● Breach" : "● Healthy");
+        const status = el("td", "px-4 py-3");
+        status.append(badge);
+
+        const name = el("td", "px-4 py-3");
+        name.append(el("div", "font-medium", m.service), el("div", "font-mono text-xs text-slate-500", m.endpoint));
+
+        const number = (text, highlight) =>
+          el("td", `px-4 py-3 text-right tabular-nums ${highlight ? "font-semibold text-red-700" : ""}`, text);
+
+        tr.append(status, name,
+          number(m.requests.toLocaleString()),
+          number(m.errors_5xx.toLocaleString()),
+          number(`${m.error_rate_pct.toFixed(2)}%`, errorBad),
+          number(`${m.avg_latency_ms.toFixed(1)} ms`),
+          number(`${m.p95_latency_ms.toFixed(1)} ms`, latencyBad));
+        body.append(tr);
+      }
+    }
+
+    const SEVERITY = {
+      critical: ["bg-red-600 text-white", "border-red-600"],
+      high: ["bg-orange-500 text-white", "border-orange-500"],
+      medium: ["bg-yellow-300 text-yellow-900", "border-yellow-400"],
+    };
+
+    const formatTime = (value) =>
+      new Date(value).toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+    function incidentCard(incident) {
+      const [badgeClass, borderClass] = SEVERITY[incident.severity] || SEVERITY.medium;
+      const card = el("article", `rounded-xl border-t-4 bg-white p-4 shadow ${borderClass}`);
+
+      const top = el("div", "flex items-center justify-between gap-2");
+      const isError = incident.anomaly_type === "error_rate";
+      top.append(
+        el("span", `rounded px-2 py-0.5 text-xs font-bold uppercase ${badgeClass}`, incident.severity),
+        el("span", "text-xs text-slate-500", isError ? "5xx error spike" : "p95 latency spike"));
+
+      const peak = isError
+        ? `Peak ${(incident.observed_value * 100).toFixed(1)}% (limit ${(incident.threshold * 100).toFixed(0)}%)`
+        : `Peak ${incident.observed_value.toFixed(0)} ms (limit ${incident.threshold.toFixed(0)} ms)`;
+
+      const steps = el("ol", "mt-1 list-decimal space-y-1 pl-5 text-sm text-slate-700");
+      for (const line of incident.runbook.split("\n")) {
+        steps.append(el("li", "", line.replace(/^\d+\.\s*/, "")));  // <ol> adds the numbers
+      }
+
+      card.append(
+        top,
+        el("h3", "mt-2 font-mono text-sm font-semibold break-all", incident.endpoint),
+        el("p", "text-xs text-slate-500", `${incident.service} · ${formatTime(incident.window_start)} → ${formatTime(incident.window_end)}`),
+        el("p", "text-xs text-slate-500", peak),
+        el("p", "mt-3 text-sm", incident.root_cause),
+        el("p", "mt-3 text-xs font-semibold tracking-wide text-slate-500 uppercase", "Runbook"),
+        steps);
+      return card;
+    }
+
+    function renderIncidents(items) {
+      $("incident-count").textContent = `(${items.length}${items.length === 50 ? ", latest 50" : ""})`;
+      const cards = items.length
+        ? items.map(incidentCard)
+        : [el("p", "rounded-xl bg-white p-6 text-center text-sm text-slate-500 shadow md:col-span-2", "No incidents detected.")];
+      $("incidents").replaceChildren(...cards);
+    }
+
+    async function refresh() {
+      const load = ++latestLoad;  // ignore responses that arrive after a newer request
+      const range = $("range").value;
+      loadHealth();
+      try {
+        const [metrics, incidents] = await Promise.all([
+          getJson(`/metrics/summary${range ? `?window_minutes=${range}` : ""}`),
+          getJson("/incidents?limit=50"),
+        ]);
+        if (load !== latestLoad) return;
+        renderMetrics(metrics);
+        renderIncidents(incidents);
+        $("error").classList.add("hidden");
+        $("updated").textContent = `· updated ${new Date().toLocaleTimeString()}`;
+      } catch (error) {
+        if (load !== latestLoad) return;
+        $("error").textContent = `Could not load data: ${error.message}. Values shown may be out of date.`;
+        $("error").classList.remove("hidden");
+      }
+    }
+
+    async function ingest() {
+      const button = $("ingest");
+      button.disabled = true;
+      button.textContent = "Ingesting…";
+      try {
+        const report = await getJson("/ingest", { method: "POST" });
+        const failed = report.failed_files ? ` ${report.failed_files} file(s) failed.` : "";
+        toast(
+          "Ingestion complete",
+          `${report.events_added.toLocaleString()} new events, ${report.incidents_created} new incidents (source: ${report.source}).${failed}`,
+          !report.failed_files);
+      } catch (error) {
+        toast("Ingestion failed", error.message, false);
+      } finally {
+        button.disabled = false;
+        button.textContent = "Trigger Log Ingestion";
+        refresh();
+      }
+    }
+
+    // setTimeout (not setInterval) so a slow response never causes overlapping refreshes.
+    function schedule() {
+      clearTimeout(timer);
+      if (!$("auto-refresh").checked) return;
+      timer = setTimeout(async () => { await refresh(); schedule(); }, REFRESH_MS);
+    }
+
+    $("ingest").addEventListener("click", ingest);
+    $("range").addEventListener("change", refresh);
+    $("auto-refresh").addEventListener("change", () => { if ($("auto-refresh").checked) refresh(); schedule(); });
+    refresh();
+  </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+# Runtime
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+pydantic==2.14.4
+SQLAlchemy==2.1.10
+boto3==1.45.6
+psycopg[binary]==3.3.10   # PostgreSQL driver; unused with SQLite
+
+# Testing
+pytest==9.2.0
+httpx==0.29.0             # required by FastAPI's TestClientpip install -r requirements.txt
