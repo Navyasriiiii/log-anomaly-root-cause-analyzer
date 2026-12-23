@@ -42,6 +42,7 @@ docker run --rm -p 8000:8000 \
 | POST | `/ingest` | Processes new log lines |
 | GET | `/incidents?limit=&offset=` | Incidents, newest first |
 | GET | `/metrics/summary?window_minutes=` | Per-endpoint requests, 5xx rate, average and p95 latency |
+| GET | `/dashboard` | Opens the monitoring dashboard |
 
 ## Configuration
 
