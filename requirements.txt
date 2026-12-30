@@ -8,4 +8,4 @@ psycopg[binary]==3.3.10   # PostgreSQL driver; unused with SQLite
 
 # Testing
 pytest==9.2.0
-httpx==0.29.0             # required by FastAPI's TestClientpip install -r requirements.txt
+httpx==0.29.0             # required by FastAPI's TestClient
