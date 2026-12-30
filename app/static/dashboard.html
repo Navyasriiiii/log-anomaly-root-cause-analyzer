@@ -1,43 +1,771 @@
+
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Log Anomaly Analyzer</title>
+
 <style>
 :root{color-scheme:dark;--bg:#080d19;--panel:#111a2b;--panel2:#151f33;--line:#25334b;--muted:#91a0b9;--text:#edf3ff;--cyan:#55d6e8;--violet:#9b8cff;--red:#ff6b79;--amber:#ffbf69;--green:#54d6a0}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% -20%,#1d2850 0,transparent 40%),var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}button,input,select{font:inherit}button{cursor:pointer}.shell{display:grid;grid-template-columns:245px minmax(0,1fr);min-height:100vh}.side{background:#0b1220;border-right:1px solid var(--line);padding:25px 16px;display:flex;flex-direction:column;gap:26px}.brand{display:flex;align-items:center;gap:12px;padding:0 8px}.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--cyan),var(--violet));display:grid;place-items:center;color:#07111d;font-weight:900;font-size:18px}.brand strong{display:block;font-size:14px;letter-spacing:.2px}.brand small{color:var(--muted);font-size:11px}.navlabel{color:#657590;font-size:10px;font-weight:800;letter-spacing:1.5px;padding:0 12px;margin-bottom:5px}.nav{display:grid;gap:5px}.nav button{border:0;background:transparent;color:#9eacc4;text-align:left;padding:11px 12px;border-radius:10px;display:flex;gap:12px;align-items:center}.nav button:hover,.nav button.active{background:#18243a;color:white}.nav button.active{box-shadow:inset 3px 0 var(--cyan)}.ico{width:18px;text-align:center;color:var(--cyan)}.sidefoot{margin-top:auto;padding:14px;border:1px solid var(--line);border-radius:12px;color:var(--muted);font-size:12px}.statusdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:7px}.main{padding:28px clamp(18px,3vw,42px);max-width:1600px;width:100%;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:27px}.eyebrow{color:var(--cyan);font-size:10px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase}.top h1{font-size:25px;margin:4px 0 0;letter-spacing:-.6px}.top p{color:var(--muted);margin:3px 0 0}.actions{display:flex;gap:9px;align-items:center}.btn{border:1px solid var(--line);background:#17243a;color:#e8f1ff;border-radius:9px;padding:9px 13px;font-weight:650}.btn.primary{background:linear-gradient(110deg,#3fc5d8,#8b7cff);border:0;color:#08111e}.btn:disabled{opacity:.55}.health{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:30px;padding:8px 12px}.grid{display:grid;gap:15px}.stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px}.card{background:linear-gradient(145deg,rgba(21,32,52,.97),rgba(14,23,39,.98));border:1px solid var(--line);border-radius:15px;padding:18px;box-shadow:0 12px 35px #0002}.statlabel{color:var(--muted);font-size:12px}.statvalue{font-size:29px;font-weight:750;letter-spacing:-1px;margin:7px 0 2px}.statfoot{font-size:11px;color:#71829d}.cyan{color:var(--cyan)}.red{color:var(--red)}.amber{color:var(--amber)}.green{color:var(--green)}.two{grid-template-columns:1.15fr .85fr}.sectionhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}.sectionhead h2{font-size:15px;margin:0}.muted{color:var(--muted)}.chart{height:185px;display:flex;align-items:end;gap:9px;padding:15px 4px 0;border-bottom:1px solid var(--line)}.barwrap{height:100%;flex:1;display:flex;align-items:end;gap:3px;position:relative}.bar{width:100%;min-height:3px;border-radius:5px 5px 0 0;background:linear-gradient(0deg,#4778df,#53d6e5);opacity:.9}.bar:nth-child(2){background:linear-gradient(0deg,#765ee6,#b39cff)}.axis{display:flex;justify-content:space-between;color:#71829d;font-size:10px;margin-top:8px}.severity{display:grid;gap:13px;margin-top:12px}.sevrow{display:grid;grid-template-columns:75px 1fr 32px;align-items:center;gap:10px;font-size:12px}.track{height:8px;background:#26344b;border-radius:20px;overflow:hidden}.fill{height:100%;border-radius:20px}.critical{background:var(--red)}.high{background:#f59b61}.medium{background:#e8c66b}.low{background:#5ca9e8}.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:12px}.table{width:100%;border-collapse:collapse;min-width:650px}.table th{color:#8293af;text-transform:uppercase;font-size:10px;letter-spacing:1px;text-align:left;background:#121d30}.table th,.table td{padding:12px 14px;border-bottom:1px solid #243149}.table td{font-size:12px}.table tr:last-child td{border:0}.badge{display:inline-flex;border-radius:30px;padding:3px 8px;font-size:10px;font-weight:800;text-transform:uppercase;background:#26334a}.badge.critical{color:#ffdce0;background:#532832}.badge.high{color:#ffd8bb;background:#513324}.badge.medium{color:#ffedb2;background:#4d4324}.badge.low{color:#c5e7ff;background:#213f59}.page{display:none}.page.active{display:block}.filters{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}.field{background:#101a2b;border:1px solid var(--line);color:var(--text);padding:9px 11px;border-radius:9px;min-width:150px}.incidentlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.incident{border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:12px;padding:16px;background:#111a2b}.incident h3{font-size:13px;margin:11px 0 4px;overflow-wrap:anywhere}.incident p{color:var(--muted);font-size:12px;margin:5px 0}.incident .cause{color:#dce6f6;margin-top:12px}.chatbox{max-width:900px}.messages{height:440px;overflow:auto;border:1px solid var(--line);border-radius:13px;background:#0d1626;padding:17px;display:flex;flex-direction:column;gap:12px}.msg{max-width:85%;padding:12px 14px;border-radius:12px;white-space:pre-wrap;font-size:13px}.msg.user{align-self:flex-end;background:#26365a}.msg.bot{align-self:flex-start;background:#17243a;border:1px solid #2a3a55}.chatinput{display:flex;gap:9px;margin-top:10px}.chatinput input{flex:1;min-width:0}.hint{font-size:11px;color:#7585a0;margin-top:8px}.empty{color:var(--muted);padding:24px;text-align:center}.error{display:none;color:#ffc1c7;background:#3b1e2a;border:1px solid #6a3443;padding:10px 13px;border-radius:9px;margin-bottom:15px}
-@media(max-width:900px){.shell{grid-template-columns:1fr}.side{padding:13px 15px;gap:12px;border-right:0;border-bottom:1px solid var(--line)}.brand{padding:0}.nav{display:flex;overflow:auto}.nav button{white-space:nowrap}.sidefoot,.navlabel{display:none}.main{padding:20px 14px}.stats{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
-@media(max-width:560px){.top{align-items:flex-start;flex-direction:column}.actions{width:100%;flex-wrap:wrap}.incidentlist{grid-template-columns:1fr}.statvalue{font-size:24px}.stats{gap:9px}.card{padding:14px}}
-</style></head>
-<body><div class="shell">
-<aside class="side"><div class="brand"><div class="logo">⌁</div><div><strong>TRACE / ANALYTICS</strong><small>LOG ANOMALY ANALYZER</small></div></div>
-<div><div class="navlabel">WORKSPACE</div><nav class="nav"><button class="active" data-page="overview"><span class="ico">◫</span>Overview</button><button data-page="logs"><span class="ico">≡</span>Log Explorer</button><button data-page="incidents"><span class="ico">◈</span>Incidents & RCA</button><button data-page="assistant"><span class="ico">✧</span>AI Assistant</button></nav></div>
-<div class="sidefoot"><span class="statusdot"></span><span id="side-health">Connecting to analyzer</span><br><span style="display:block;margin:8px 0 0 14px">Local log intelligence workspace</span></div></aside>
-<main class="main"><header class="top"><div><div class="eyebrow">OBSERVABILITY / INCIDENT INTELLIGENCE</div><h1 id="page-title">Overview</h1><p id="page-sub">A live view of detected log patterns and service health.</p></div><div class="actions"><span class="health" id="health">● Checking API</span><button class="btn" id="refresh">↻ Refresh</button><button class="btn primary" id="ingest">＋ Run ingestion</button></div></header>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 75% -20%,#1d2850 0,transparent 40%),var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+button,input,select{font:inherit}
+button{cursor:pointer}
+.shell{display:grid;grid-template-columns:245px minmax(0,1fr);min-height:100vh}
+.side{background:#0b1220;border-right:1px solid var(--line);padding:25px 16px;display:flex;flex-direction:column;gap:26px}
+.brand{display:flex;align-items:center;gap:12px;padding:0 8px}
+.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--cyan),var(--violet));display:grid;place-items:center;color:#07111d;font-weight:900;font-size:18px}
+.brand strong{display:block;font-size:14px;letter-spacing:.2px}
+.brand small{color:var(--muted);font-size:11px}
+.navlabel{color:#657590;font-size:10px;font-weight:800;letter-spacing:1.5px;padding:0 12px;margin-bottom:5px}
+.nav{display:grid;gap:5px}
+.nav button{border:0;background:transparent;color:#9eacc4;text-align:left;padding:11px 12px;border-radius:10px;display:flex;gap:12px;align-items:center}
+.nav button:hover,.nav button.active{background:#18243a;color:white}
+.nav button.active{box-shadow:inset 3px 0 var(--cyan)}
+.ico{width:18px;text-align:center;color:var(--cyan)}
+.sidefoot{margin-top:auto;padding:14px;border:1px solid var(--line);border-radius:12px;color:var(--muted);font-size:12px}
+.statusdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:7px}
+.main{padding:28px clamp(18px,3vw,42px);max-width:1600px;width:100%;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:27px}
+.eyebrow{color:var(--cyan);font-size:10px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase}
+.top h1{font-size:25px;margin:4px 0 0;letter-spacing:-.6px}
+.top p{color:var(--muted);margin:3px 0 0}
+.actions{display:flex;gap:9px;align-items:center}
+.btn{border:1px solid var(--line);background:#17243a;color:#e8f1ff;border-radius:9px;padding:9px 13px;font-weight:650}
+.btn.primary{background:linear-gradient(110deg,#3fc5d8,#8b7cff);border:0;color:#08111e}
+.btn:disabled{opacity:.55}
+.health{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:30px;padding:8px 12px}
+.grid{display:grid;gap:15px}
+.stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px}
+.card{background:linear-gradient(145deg,rgba(21,32,52,.97),rgba(14,23,39,.98));border:1px solid var(--line);border-radius:15px;padding:18px;box-shadow:0 12px 35px #0002}
+.statlabel{color:var(--muted);font-size:12px}
+.statvalue{font-size:29px;font-weight:750;letter-spacing:-1px;margin:7px 0 2px}
+.statfoot{font-size:11px;color:#71829d}
+.cyan{color:var(--cyan)}
+.red{color:var(--red)}
+.amber{color:var(--amber)}
+.green{color:var(--green)}
+.two{grid-template-columns:1.15fr .85fr}
+.sectionhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
+.sectionhead h2{font-size:15px;margin:0}
+.muted{color:var(--muted)}
+.chart{height:185px;display:flex;align-items:end;gap:9px;padding:15px 4px 0;border-bottom:1px solid var(--line)}
+.barwrap{height:100%;flex:1;display:flex;align-items:end;gap:3px;position:relative}
+.bar{width:100%;min-height:3px;border-radius:5px 5px 0 0;background:linear-gradient(0deg,#4778df,#53d6e5);opacity:.9}
+.bar:nth-child(2){background:linear-gradient(0deg,#765ee6,#b39cff)}
+.axis{display:flex;justify-content:space-between;color:#71829d;font-size:10px;margin-top:8px}
+.severity{display:grid;gap:13px;margin-top:12px}
+.sevrow{display:grid;grid-template-columns:75px 1fr 32px;align-items:center;gap:10px;font-size:12px}
+.track{height:8px;background:#26344b;border-radius:20px;overflow:hidden}
+.fill{height:100%;border-radius:20px}
+.critical{background:var(--red)}
+.high{background:#f59b61}
+.medium{background:#e8c66b}
+.low{background:#5ca9e8}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:12px}
+.table{width:100%;border-collapse:collapse;min-width:650px}
+.table th{color:#8293af;text-transform:uppercase;font-size:10px;letter-spacing:1px;text-align:left;background:#121d30}
+.table th,.table td{padding:12px 14px;border-bottom:1px solid #243149}
+.table td{font-size:12px}
+.table tr:last-child td{border:0}
+.badge{display:inline-flex;border-radius:30px;padding:3px 8px;font-size:10px;font-weight:800;text-transform:uppercase;background:#26334a}
+.badge.critical{color:#ffdce0;background:#532832}
+.badge.high{color:#ffd8bb;background:#513324}
+.badge.medium{color:#ffedb2;background:#4d4324}
+.badge.low{color:#c5e7ff;background:#213f59}
+.page{display:none}
+.page.active{display:block}
+.filters{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}
+.field{background:#101a2b;border:1px solid var(--line);color:var(--text);padding:9px 11px;border-radius:9px;min-width:150px}
+.incidentlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.incident{border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:12px;padding:16px;background:#111a2b}
+.incident h3{font-size:13px;margin:11px 0 4px;overflow-wrap:anywhere}
+.incident p{color:var(--muted);font-size:12px;margin:5px 0}
+.incident .cause{color:#dce6f6;margin-top:12px}
+.chatbox{max-width:900px}
+.messages{height:440px;overflow:auto;border:1px solid var(--line);border-radius:13px;background:#0d1626;padding:17px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:85%;padding:12px 14px;border-radius:12px;white-space:pre-wrap;font-size:13px}
+.msg.user{align-self:flex-end;background:#26365a}
+.msg.bot{align-self:flex-start;background:#17243a;border:1px solid #2a3a55}
+.chatinput{display:flex;gap:9px;margin-top:10px}
+.chatinput input{flex:1;min-width:0}
+.hint{font-size:11px;color:#7585a0;margin-top:8px}
+.empty{color:var(--muted);padding:24px;text-align:center}
+.error{display:none;color:#ffc1c7;background:#3b1e2a;border:1px solid #6a3443;padding:10px 13px;border-radius:9px;margin-bottom:15px}
+
+@media(max-width:900px){
+.shell{grid-template-columns:1fr}
+.side{padding:13px 15px;gap:12px;border-right:0;border-bottom:1px solid var(--line)}
+.brand{padding:0}
+.nav{display:flex;overflow:auto}
+.nav button{white-space:nowrap}
+.sidefoot,.navlabel{display:none}
+.main{padding:20px 14px}
+.stats{grid-template-columns:repeat(2,1fr)}
+.two{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+.top{align-items:flex-start;flex-direction:column}
+.actions{width:100%;flex-wrap:wrap}
+.incidentlist{grid-template-columns:1fr}
+.statvalue{font-size:24px}
+.stats{gap:9px}
+.card{padding:14px}
+}
+</style>
+</head>
+
+<body>
+<div class="shell">
+
+<aside class="side">
+<div class="brand">
+<div class="logo">⌁</div>
+<div>
+<strong>TRACE / ANALYTICS</strong>
+<small>LOG ANOMALY ANALYZER</small>
+</div>
+</div>
+
+<div>
+<div class="navlabel">WORKSPACE</div>
+<nav class="nav">
+<button class="active" data-page="overview"><span class="ico">◫</span>Overview</button>
+<button data-page="logs"><span class="ico">≡</span>Log Explorer</button>
+<button data-page="incidents"><span class="ico">◈</span>Incidents & RCA</button>
+<button data-page="assistant"><span class="ico">✧</span>AI Assistant</button>
+</nav>
+</div>
+
+<div class="sidefoot">
+<span class="statusdot"></span>
+<span id="side-health">Connecting to analyzer</span>
+<br>
+<span style="display:block;margin:8px 0 0 14px">Local log intelligence workspace</span>
+</div>
+</aside>
+
+<main class="main">
+
+<header class="top">
+<div>
+<div class="eyebrow">OBSERVABILITY / INCIDENT INTELLIGENCE</div>
+<h1 id="page-title">Overview</h1>
+<p id="page-sub">A live view of detected log patterns and service health.</p>
+</div>
+
+<div class="actions">
+<span class="health" id="health">● Checking API</span>
+<button class="btn" id="refresh">↻ Refresh</button>
+<button class="btn primary" id="ingest">＋ Run ingestion</button>
+</div>
+</header>
+
 <div class="error" id="error"></div>
-<section class="page active" id="page-overview"><div class="grid stats"><div class="card"><div class="statlabel">Parsed log events</div><div class="statvalue cyan" id="events">—</div><div class="statfoot">Stored in analyzer database</div></div><div class="card"><div class="statlabel">Total incidents</div><div class="statvalue" id="total-incidents">—</div><div class="statfoot">Unique detected anomaly windows</div></div><div class="card"><div class="statlabel">Critical incidents</div><div class="statvalue red" id="critical">—</div><div class="statfoot">Require immediate investigation</div></div><div class="card"><div class="statlabel">High severity</div><div class="statvalue amber" id="high">—</div><div class="statfoot">Prioritize for triage</div></div></div>
-<div class="grid two"><div class="card"><div class="sectionhead"><h2>Endpoint request volume</h2><span class="muted" id="endpoint-count">Live database</span></div><div id="volume-chart" class="chart"></div><div class="axis"><span>Endpoint groups</span><span>Requests</span></div></div><div class="card"><div class="sectionhead"><h2>Incident severity</h2><span class="muted">All recorded</span></div><div id="severity-chart" class="severity"></div></div></div>
-<div class="card" style="margin-top:15px"><div class="sectionhead"><h2>Recent incidents</h2><button class="btn" data-go="incidents">View all →</button></div><div class="tablewrap"><table class="table"><thead><tr><th>Severity</th><th>Type</th><th>Service / endpoint</th><th>Observed</th><th>Detected window</th></tr></thead><tbody id="recent"></tbody></table></div></div></section>
-<section class="page" id="page-logs"><div class="card"><div class="sectionhead"><h2>Parsed log events</h2><span class="muted" id="log-total">0 records</span></div><div class="filters"><input class="field" id="log-search" placeholder="Search service or endpoint"><select class="field" id="log-status"><option value="">All status codes</option><option value="500">5xx errors</option><option value="400">4xx and above</option></select><button class="btn" id="search-logs">Search logs</button></div><div class="tablewrap"><table class="table"><thead><tr><th>Timestamp</th><th>Service</th><th>Endpoint</th><th>Status</th><th>Latency</th><th>Source</th></tr></thead><tbody id="log-rows"></tbody></table></div></div></section>
-<section class="page" id="page-incidents"><div class="card"><div class="sectionhead"><h2>Incident analysis & root cause</h2><span class="muted" id="incident-total">Latest detected anomalies</span></div><div class="filters"><select class="field" id="incident-filter"><option value="">All severities</option><option>critical</option><option>high</option><option>medium</option><option>low</option></select></div><div id="incident-list" class="incidentlist"></div></div></section>
-<section class="page" id="page-assistant"><div class="card chatbox"><div class="sectionhead"><div><h2>Incident intelligence assistant</h2><div class="muted">Ask questions about recorded incidents and endpoint metrics.</div></div><span class="badge low">LOCAL AI / OLLAMA</span></div><div class="messages" id="messages"><div class="msg bot">Hi! I can analyze the incidents and endpoint metrics currently stored in your Log Anomaly Analyzer database. Ask me about severity, affected endpoints, root-cause notes, or next investigation steps.</div></div><div class="filters" style="margin-top:12px"><select class="field" id="chat-incident"><option value="">All recent incidents</option></select></div><form class="chatinput" id="chat-form"><input class="field" id="chat-question" placeholder="e.g. Which service should I investigate first?" required><button class="btn primary" id="send-chat">Send ↑</button></form><div class="hint">Answers are grounded in database evidence. Ollama must be running locally for conversational AI; otherwise the app returns an explicit database summary.</div></div></section>
-<footer class="muted" style="font-size:11px;margin-top:20px">TRACE / ANALYTICS · Log events, anomaly detection and root-cause investigation · <span id="last-updated">—</span></footer>
-</main></div>
+
+<section class="page active" id="page-overview">
+
+<div class="grid stats">
+<div class="card">
+<div class="statlabel">Parsed log events</div>
+<div class="statvalue cyan" id="events">—</div>
+<div class="statfoot">Stored in analyzer database</div>
+</div>
+
+<div class="card">
+<div class="statlabel">Total incidents</div>
+<div class="statvalue" id="total-incidents">—</div>
+<div class="statfoot">Unique detected anomaly windows</div>
+</div>
+
+<div class="card">
+<div class="statlabel">Critical incidents</div>
+<div class="statvalue red" id="critical">—</div>
+<div class="statfoot">Require immediate investigation</div>
+</div>
+
+<div class="card">
+<div class="statlabel">High severity</div>
+<div class="statvalue amber" id="high">—</div>
+<div class="statfoot">Prioritize for triage</div>
+</div>
+</div>
+
+<div class="grid two">
+<div class="card">
+<div class="sectionhead">
+<h2>Endpoint request volume</h2>
+<span class="muted" id="endpoint-count">Live database</span>
+</div>
+<div id="volume-chart" class="chart"></div>
+<div class="axis">
+<span>Endpoint groups</span>
+<span>Requests</span>
+</div>
+</div>
+
+<div class="card">
+<div class="sectionhead">
+<h2>Incident severity</h2>
+<span class="muted">All recorded</span>
+</div>
+<div id="severity-chart" class="severity"></div>
+</div>
+</div>
+
+<div class="card" style="margin-top:15px">
+<div class="sectionhead">
+<h2>Recent incidents</h2>
+<button class="btn" data-go="incidents">View all →</button>
+</div>
+<div class="tablewrap">
+<table class="table">
+<thead>
+<tr>
+<th>Severity</th>
+<th>Type</th>
+<th>Service / endpoint</th>
+<th>Observed</th>
+<th>Detected window</th>
+</tr>
+</thead>
+<tbody id="recent"></tbody>
+</table>
+</div>
+</div>
+
+</section>
+
+<section class="page" id="page-logs">
+<div class="card">
+<div class="sectionhead">
+<h2>Parsed log events</h2>
+<span class="muted" id="log-total">0 records</span>
+</div>
+
+<div class="filters">
+<input class="field" id="log-search" placeholder="Search service or endpoint">
+<select class="field" id="log-status">
+<option value="">All status codes</option>
+<option value="500">5xx errors</option>
+<option value="400">4xx and above</option>
+</select>
+<button class="btn" id="search-logs">Search logs</button>
+</div>
+
+<div class="tablewrap">
+<table class="table">
+<thead>
+<tr>
+<th>Timestamp</th>
+<th>Service</th>
+<th>Endpoint</th>
+<th>Status</th>
+<th>Latency</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody id="log-rows"></tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section class="page" id="page-incidents">
+<div class="card">
+<div class="sectionhead">
+<h2>Incident analysis & root cause</h2>
+<span class="muted" id="incident-total">Latest detected anomalies</span>
+</div>
+
+<div class="filters">
+<select class="field" id="incident-filter">
+<option value="">All severities</option>
+<option>critical</option>
+<option>high</option>
+<option>medium</option>
+<option>low</option>
+</select>
+</div>
+
+<div id="incident-list" class="incidentlist"></div>
+</div>
+</section>
+
+<section class="page" id="page-assistant">
+<div class="card chatbox">
+<div class="sectionhead">
+<div>
+<h2>Incident intelligence assistant</h2>
+<div class="muted">Ask questions about recorded incidents and endpoint metrics.</div>
+</div>
+<span class="badge low">LOCAL AI / OLLAMA</span>
+</div>
+
+<div class="messages" id="messages">
+<div class="msg bot">Hi! I can analyze the incidents and endpoint metrics currently stored in your Log Anomaly Analyzer database. Ask me about severity, affected endpoints, root-cause notes, or next investigation steps.</div>
+</div>
+
+<div class="filters" style="margin-top:12px">
+<select class="field" id="chat-incident">
+<option value="">All recent incidents</option>
+</select>
+</div>
+
+<form class="chatinput" id="chat-form">
+<input class="field" id="chat-question" placeholder="e.g. Which service should I investigate first?" required>
+<button class="btn primary" id="send-chat">Send ↑</button>
+</form>
+
+<div class="hint">Answers are grounded in database evidence. Ollama must be running locally for conversational AI; otherwise the app returns an explicit database summary.</div>
+</div>
+</section>
+
+<footer class="muted" style="font-size:11px;margin-top:20px">
+TRACE / ANALYTICS · Log events, anomaly detection and root-cause investigation ·
+<span id="last-updated">—</span>
+</footer>
+
+</main>
+</div>
+
 <script>
-'use strict';const $=id=>document.getElementById(id);let currentIncidents=[],allIncidents=[];const fmt=n=>Number(n||0).toLocaleString();const time=v=>v?new Date(v).toLocaleString(): '—';
-async function api(url,options){const r=await fetch(url,{cache:'no-store',...options});if(!r.ok)throw Error(`${r.status} ${r.statusText}`);return r.json()}
-function showError(e){$('error').textContent=e.message;$('error').style.display='block'}function clearError(){$('error').style.display='none'}
-function cell(text){const td=document.createElement('td');td.textContent=text??'';return td}function badge(level){const b=document.createElement('span');b.className='badge '+(level||'low');b.textContent=level||'unknown';return b}
-function emptyRow(target,cols,msg){const tr=document.createElement('tr'),td=cell(msg);td.colSpan=cols;td.className='empty';tr.append(td);target.replaceChildren(tr)}
-function renderSeverity(counts){const host=$('severity-chart'),total=Object.values(counts).reduce((a,b)=>a+b,0);host.replaceChildren();for(const level of ['critical','high','medium','low']){const row=document.createElement('div');row.className='sevrow';const label=document.createElement('span');label.textContent=level.toUpperCase();const track=document.createElement('div');track.className='track';const fill=document.createElement('div');fill.className='fill '+level;fill.style.width=(total?counts[level]/total*100:0)+'%';track.append(fill);const count=document.createElement('span');count.textContent=fmt(counts[level]);row.append(label,track,count);host.append(row)}}
-function renderIncidents(items){currentIncidents=items;const host=$('incident-list');host.replaceChildren();if(!items.length){host.innerHTML='<div class="empty">No incidents found for this filter.</div>';return}for(const x of items){const card=document.createElement('article');card.className='incident';const top=document.createElement('div');top.style.display='flex';top.style.justifyContent='space-between';top.append(badge(x.severity));const type=document.createElement('span');type.className='muted';type.textContent=x.anomaly_type==='error_rate'?'5xx error spike':'p95 latency spike';top.append(type);const h=document.createElement('h3');h.textContent=x.service+' · '+x.endpoint;const meta=document.createElement('p');meta.textContent=`Incident #${x.id} · ${time(x.window_start)} → ${time(x.window_end)}`;const peak=document.createElement('p');peak.textContent=x.anomaly_type==='error_rate'?`Observed ${(x.observed_value*100).toFixed(1)}% · Threshold ${(x.threshold*100).toFixed(1)}%`:`Observed ${x.observed_value.toFixed(0)} ms · Threshold ${x.threshold.toFixed(0)} ms`;const cause=document.createElement('p');cause.className='cause';cause.textContent=x.root_cause;const run=document.createElement('p');run.textContent='Runbook: '+x.runbook;card.append(top,h,meta,peak,cause,run);host.append(card)}}
-async function loadLogs(){const q=encodeURIComponent($('log-search').value.trim()),s=$('log-status').value;const data=await api(`/logs?limit=100${q?'&q='+q:''}${s?'&status_min='+s:''}`);$('log-total').textContent=`${fmt(data.total)} records`;const body=$('log-rows');if(!data.items.length){emptyRow(body,6,'No parsed log events. Generate logs and run ingestion.');return}body.replaceChildren();for(const x of data.items){const tr=document.createElement('tr');tr.append(cell(time(x.occurred_at)),cell(x.service),cell(x.method+' '+x.endpoint),cell(String(x.status_code)),cell(x.latency_ms+' ms'),cell(x.source_uri.split(/[\\/]/).pop()));body.append(tr)}}
-async function refresh(){clearError();try{const [health,counts,metrics,incidents]=await Promise.all([api('/health'),api('/metrics/severity'),api('/metrics/summary'),api('/incidents?limit=100')]);$('health').textContent='● API healthy';$('side-health').textContent='Analyzer API online';$('events').textContent='—';$('total-incidents').textContent=fmt(Object.values(counts).reduce((a,b)=>a+b,0));$('critical').textContent=fmt(counts.critical);$('high').textContent=fmt(counts.high);renderSeverity(counts);const chart=$('volume-chart');chart.replaceChildren();$('endpoint-count').textContent=metrics.length+' endpoint groups';const max=Math.max(1,...metrics.map(x=>x.requests));for(const m of metrics.slice(0,14)){const wrap=document.createElement('div');wrap.className='barwrap';wrap.title=`${m.service} ${m.endpoint}: ${fmt(m.requests)} requests`;const bar=document.createElement('div');bar.className='bar';bar.style.height=(m.requests/max*100)+'%';wrap.append(bar);chart.append(wrap)}const recent=$('recent');if(!incidents.length)emptyRow(recent,5,'No incidents recorded yet.');else{recent.replaceChildren();for(const x of incidents.slice(0,6)){const tr=document.createElement('tr'),sev=document.createElement('td');sev.append(badge(x.severity));tr.append(sev,cell(x.anomaly_type),cell(x.service+' · '+x.endpoint),cell(x.anomaly_type==='error_rate'?(x.observed_value*100).toFixed(1)+'%':x.observed_value.toFixed(0)+' ms'),cell(time(x.window_start)));recent.append(tr)}}allIncidents=incidents;renderIncidents(incidents);const select=$('chat-incident');const previous=select.value;select.replaceChildren(new Option('All recent incidents',''));for(const x of incidents)select.add(new Option(`#${x.id} · ${x.severity} · ${x.service}`,String(x.id)));select.value=previous;$('last-updated').textContent='Updated '+new Date().toLocaleTimeString();}catch(e){$('health').textContent='● API unavailable';$('side-health').textContent='API unavailable';showError(e)}}
-async function loadEventCount(){try{const x=await api('/logs?limit=1');$('events').textContent=fmt(x.total)}catch{}}
-function saveChat(){const entries=[...$('messages').querySelectorAll('.msg')].map(node=>({role:node.classList.contains('user')?'user':'assistant',content:node.textContent}));try{localStorage.setItem('trace-analyzer-chat',JSON.stringify(entries.slice(-30)))}catch{}}
-function restoreChat(){try{const entries=JSON.parse(localStorage.getItem('trace-analyzer-chat')||'[]');if(!Array.isArray(entries))return;for(const item of entries){if(!item||!['user','assistant'].includes(item.role)||typeof item.content!=='string')continue;const node=document.createElement('div');node.className='msg '+(item.role==='user'?'user':'bot');node.textContent=item.content;$('messages').append(node)}}catch{}}
-function page(name){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===name));const titles={overview:['Overview','A live view of detected log patterns and service health.'],logs:['Log Explorer','Search and inspect parsed events from ingested log files.'],incidents:['Incidents & Root Cause Analysis','Review anomaly evidence, likely causes and runbook guidance.'],assistant:['AI Assistant','Investigate your real incident data using a local AI model.']};$('page-title').textContent=titles[name][0];$('page-sub').textContent=titles[name][1];if(name==='logs')loadLogs().catch(showError)}
-document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>page(b.dataset.page)));document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>page(b.dataset.go)));$('refresh').onclick=()=>{refresh();loadEventCount()};$('search-logs').onclick=()=>loadLogs().catch(showError);$('log-search').addEventListener('keydown',e=>{if(e.key==='Enter')loadLogs().catch(showError)});$('incident-filter').onchange=()=>renderIncidents(allIncidents.filter(x=>!$('incident-filter').value||x.severity===$('incident-filter').value));$('ingest').onclick=async()=>{const b=$('ingest');b.disabled=true;b.textContent='Ingesting…';try{const key=prompt('Enter ingestion API key');if(!key)return;const r=await api('/ingest',{method:'POST',headers:{'X-Ingest-Key':kalert(`Ingestion complete\n${fmt(r.events_added)} new events\n${fmt(r.incidents_created)} new incidents`);await refresh();await loadEventCount()}catch(e){showError(e)}finally{b.disabled=false;b.textContent='＋ Run ingestion'}};
-$('chat-form').onsubmit=async e=>{e.preventDefault();const q=$('chat-question').value.trim();if(!q)return;const messages=$('messages');const u=document.createElement('div');u.className='msg user';u.textContent=q;messages.append(u);$('chat-question').value='';const b=$('send-chat');b.disabled=true;b.textContent='Thinking…';const wait=document.createElement('div');wait.className='msg bot';wait.textContent='Checking incident evidence…';messages.append(wait);messages.scrollTop=messages.scrollHeight;try{const r=await api('/assistant/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,incident_id:$('chat-incident').value?Number($('chat-incident').value):null,history:[...messages.querySelectorAll('.msg')].slice(0,-2).slice(-8).map(n=>({role:n.classList.contains('user')?'user':'assistant',content:n.textContent}))})});wait.textContent=(r.provider==='ollama'?'Local AI · '+r.model+'\n\n':'Database evidence fallback\n\n')+r.answer;saveChat()}catch(err){wait.textContent='Assistant request failed: '+err.message;saveChat()}finally{b.disabled=false;b.textContent='Send ↑';messages.scrollTop=messages.scrollHeight}};
-restoreChat();refresh();loadEventCount();
-</script></body></html>
+'use strict';
+
+const $=id=>document.getElementById(id);
+let currentIncidents=[],allIncidents=[];
+
+const fmt=n=>Number(n||0).toLocaleString();
+const time=v=>v?new Date(v).toLocaleString():'—';
+
+async function api(url,options){
+    const r=await fetch(url,{cache:'no-store',...options});
+    if(!r.ok)throw Error(`${r.status} ${r.statusText}`);
+    return r.json();
+}
+
+function showError(e){
+    $('error').textContent=e.message;
+    $('error').style.display='block';
+}
+
+function clearError(){
+    $('error').style.display='none';
+}
+
+function cell(text){
+    const td=document.createElement('td');
+    td.textContent=text??'';
+    return td;
+}
+
+function badge(level){
+    const b=document.createElement('span');
+    b.className='badge '+(level||'low');
+    b.textContent=level||'unknown';
+    return b;
+}
+
+function emptyRow(target,cols,msg){
+    const tr=document.createElement('tr');
+    const td=cell(msg);
+    td.colSpan=cols;
+    td.className='empty';
+    tr.append(td);
+    target.replaceChildren(tr);
+}
+
+function renderSeverity(counts){
+    const host=$('severity-chart');
+    const total=Object.values(counts).reduce((a,b)=>a+b,0);
+    host.replaceChildren();
+
+    for(const level of ['critical','high','medium','low']){
+        const row=document.createElement('div');
+        row.className='sevrow';
+
+        const label=document.createElement('span');
+        label.textContent=level.toUpperCase();
+
+        const track=document.createElement('div');
+        track.className='track';
+
+        const fill=document.createElement('div');
+        fill.className='fill '+level;
+        fill.style.width=(total?counts[level]/total*100:0)+'%';
+
+        track.append(fill);
+
+        const count=document.createElement('span');
+        count.textContent=fmt(counts[level]);
+
+        row.append(label,track,count);
+        host.append(row);
+    }
+}
+
+function renderIncidents(items){
+    currentIncidents=items;
+    const host=$('incident-list');
+    host.replaceChildren();
+
+    if(!items.length){
+        host.innerHTML='<div class="empty">No incidents found for this filter.</div>';
+        return;
+    }
+
+    for(const x of items){
+        const card=document.createElement('article');
+        card.className='incident';
+
+        const top=document.createElement('div');
+        top.style.display='flex';
+        top.style.justifyContent='space-between';
+        top.append(badge(x.severity));
+
+        const type=document.createElement('span');
+        type.className='muted';
+        type.textContent=x.anomaly_type==='error_rate'?'5xx error spike':'p95 latency spike';
+        top.append(type);
+
+        const h=document.createElement('h3');
+        h.textContent=x.service+' · '+x.endpoint;
+
+        const meta=document.createElement('p');
+        meta.textContent=`Incident #${x.id} · ${time(x.window_start)} → ${time(x.window_end)}`;
+
+        const peak=document.createElement('p');
+        peak.textContent=x.anomaly_type==='error_rate'
+            ?`Observed ${(x.observed_value*100).toFixed(1)}% · Threshold ${(x.threshold*100).toFixed(1)}%`
+            :`Observed ${x.observed_value.toFixed(0)} ms · Threshold ${x.threshold.toFixed(0)} ms`;
+
+        const cause=document.createElement('p');
+        cause.className='cause';
+        cause.textContent=x.root_cause;
+
+        const run=document.createElement('p');
+        run.textContent='Runbook: '+x.runbook;
+
+        card.append(top,h,meta,peak,cause,run);
+        host.append(card);
+    }
+}
+
+async function loadLogs(){
+    const q=encodeURIComponent($('log-search').value.trim());
+    const s=$('log-status').value;
+
+    const data=await api(`/logs?limit=100${q?'&q='+q:''}${s?'&status_min='+s:''}`);
+
+    $('log-total').textContent=`${fmt(data.total)} records`;
+
+    const body=$('log-rows');
+
+    if(!data.items.length){
+        emptyRow(body,6,'No parsed log events. Generate logs and run ingestion.');
+        return;
+    }
+
+    body.replaceChildren();
+
+    for(const x of data.items){
+        const tr=document.createElement('tr');
+        tr.append(
+            cell(time(x.occurred_at)),
+            cell(x.service),
+            cell(x.method+' '+x.endpoint),
+            cell(String(x.status_code)),
+            cell(x.latency_ms+' ms'),
+            cell(x.source_uri.split(/[\\/]/).pop())
+        );
+        body.append(tr);
+    }
+}
+
+async function refresh(){
+    clearError();
+
+    try{
+        const [health,counts,metrics,incidents]=await Promise.all([
+            api('/health'),
+            api('/metrics/severity'),
+            api('/metrics/summary'),
+            api('/incidents?limit=100')
+        ]);
+
+        $('health').textContent='● API healthy';
+        $('side-health').textContent='Analyzer API online';
+
+        $('events').textContent='—';
+        $('total-incidents').textContent=fmt(Object.values(counts).reduce((a,b)=>a+b,0));
+        $('critical').textContent=fmt(counts.critical);
+        $('high').textContent=fmt(counts.high);
+
+        renderSeverity(counts);
+
+        const chart=$('volume-chart');
+        chart.replaceChildren();
+
+        $('endpoint-count').textContent=metrics.length+' endpoint groups';
+
+        const max=Math.max(1,...metrics.map(x=>x.requests));
+
+        for(const m of metrics.slice(0,14)){
+            const wrap=document.createElement('div');
+            wrap.className='barwrap';
+            wrap.title=`${m.service} ${m.endpoint}: ${fmt(m.requests)} requests`;
+
+            const bar=document.createElement('div');
+            bar.className='bar';
+            bar.style.height=(m.requests/max*100)+'%';
+
+            wrap.append(bar);
+            chart.append(wrap);
+        }
+
+        const recent=$('recent');
+
+        if(!incidents.length){
+            emptyRow(recent,5,'No incidents recorded yet.');
+        }else{
+            recent.replaceChildren();
+
+            for(const x of incidents.slice(0,6)){
+                const tr=document.createElement('tr');
+                const sev=document.createElement('td');
+
+                sev.append(badge(x.severity));
+
+                tr.append(
+                    sev,
+                    cell(x.anomaly_type),
+                    cell(x.service+' · '+x.endpoint),
+                    cell(x.anomaly_type==='error_rate'
+                        ?(x.observed_value*100).toFixed(1)+'%'
+                        :x.observed_value.toFixed(0)+' ms'),
+                    cell(time(x.window_start))
+                );
+
+                recent.append(tr);
+            }
+        }
+
+        allIncidents=incidents;
+        renderIncidents(incidents);
+
+        const select=$('chat-incident');
+        const previous=select.value;
+
+        select.replaceChildren(new Option('All recent incidents',''));
+
+        for(const x of incidents){
+            select.add(new Option(
+                `#${x.id} · ${x.severity} · ${x.service}`,
+                String(x.id)
+            ));
+        }
+
+        select.value=previous;
+
+        $('last-updated').textContent='Updated '+new Date().toLocaleTimeString();
+
+    }catch(e){
+        $('health').textContent='● API unavailable';
+        $('side-health').textContent='API unavailable';
+        showError(e);
+    }
+}
+
+async function loadEventCount(){
+    try{
+        const x=await api('/logs?limit=1');
+        $('events').textContent=fmt(x.total);
+    }catch{}
+}
+
+function saveChat(){
+    const entries=[...$('messages').querySelectorAll('.msg')].map(node=>({
+        role:node.classList.contains('user')?'user':'assistant',
+        content:node.textContent
+    }));
+
+    try{
+        localStorage.setItem('trace-analyzer-chat',JSON.stringify(entries.slice(-30)));
+    }catch{}
+}
+
+function restoreChat(){
+    try{
+        const entries=JSON.parse(localStorage.getItem('trace-analyzer-chat')||'[]');
+
+        if(!Array.isArray(entries))return;
+
+        for(const item of entries){
+            if(!item||!['user','assistant'].includes(item.role)||typeof item.content!=='string')continue;
+
+            const node=document.createElement('div');
+            node.className='msg '+(item.role==='user'?'user':'bot');
+            node.textContent=item.content;
+            $('messages').append(node);
+        }
+    }catch{}
+}
+
+function page(name){
+    document.querySelectorAll('.page').forEach(x=>
+        x.classList.toggle('active',x.id==='page-'+name)
+    );
+
+    document.querySelectorAll('[data-page]').forEach(x=>
+        x.classList.toggle('active',x.dataset.page===name)
+    );
+
+    const titles={
+        overview:['Overview','A live view of detected log patterns and service health.'],
+        logs:['Log Explorer','Search and inspect parsed events from ingested log files.'],
+        incidents:['Incidents & Root Cause Analysis','Review anomaly evidence, likely causes and runbook guidance.'],
+        assistant:['AI Assistant','Investigate your real incident data using a local AI model.']
+    };
+
+    $('page-title').textContent=titles[name][0];
+    $('page-sub').textContent=titles[name][1];
+
+    if(name==='logs')loadLogs().catch(showError);
+}
+
+document.querySelectorAll('[data-page]').forEach(b=>
+    b.addEventListener('click',()=>page(b.dataset.page))
+);
+
+document.querySelectorAll('[data-go]').forEach(b=>
+    b.addEventListener('click',()=>page(b.dataset.go))
+);
+
+$('refresh').onclick=()=>{
+    refresh();
+    loadEventCount();
+};
+
+$('search-logs').onclick=()=>loadLogs().catch(showError);
+
+$('log-search').addEventListener('keydown',e=>{
+    if(e.key==='Enter')loadLogs().catch(showError);
+});
+
+$('incident-filter').onchange=()=>{
+    renderIncidents(
+        allIncidents.filter(x=>
+            !$('incident-filter').value ||
+            x.severity===$('incident-filter').value
+        )
+    );
+};
+
+/* FIXED INGESTION BUTTON */
+$('ingest').onclick=async()=>{
+    const b=$('ingest');
+
+    b.disabled=true;
+    b.textContent='Ingesting…';
+
+    try{
+        const key=prompt('Enter ingestion API key');
+
+        if(!key)return;
+
+        const r=await api('/ingest',{
+            method:'POST',
+            headers:{
+                'X-Ingest-Key':key
+            }
+        });
+
+        alert(`Ingestion complete
+${fmt(r.events_added)} new events
+${fmt(r.incidents_created)} new incidents`);
+
+        await refresh();
+        await loadEventCount();
+
+    }catch(e){
+        showError(e);
+
+    }finally{
+        b.disabled=false;
+        b.textContent='＋ Run ingestion';
+    }
+};
+
+/* AI ASSISTANT */
+$('chat-form').onsubmit=async e=>{
+    e.preventDefault();
+
+    const q=$('chat-question').value.trim();
+    if(!q)return;
+
+    const messages=$('messages');
+
+    const u=document.createElement('div');
+    u.className='msg user';
+    u.textContent=q;
+    messages.append(u);
+
+    $('chat-question').value='';
+
+    const b=$('send-chat');
+    b.disabled=true;
+    b.textContent='Thinking…';
+
+    const wait=document.createElement('div');
+    wait.className='msg bot';
+    wait.textContent='Checking incident evidence…';
+
+    messages.append(wait);
+    messages.scrollTop=messages.scrollHeight;
+
+    try{
+        const r=await api('/assistant/chat',{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({
+                question:q,
+                incident_id:$('chat-incident').value
+                    ?Number($('chat-incident').value)
+                    :null,
+                history:[...messages.querySelectorAll('.msg')]
+                    .slice(0,-2)
+                    .slice(-8)
+                    .map(n=>({
+                        role:n.classList.contains('user')?'user':'assistant',
+                        content:n.textContent
+                    }))
+            })
+        });
+
+        wait.textContent=
+            (r.provider==='ollama'
+                ?'Local AI · '+r.model+'\n\n'
+                :'Database evidence fallback\n\n'
+            )+r.answer;
+
+        saveChat();
+
+    }catch(err){
+        wait.textContent='Assistant request failed: '+err.message;
+        saveChat();
+
+    }finally{
+        b.disabled=false;
+        b.textContent='Send ↑';
+        messages.scrollTop=messages.scrollHeight;
+    }
+};
+
+restoreChat();
+refresh();
+loadEventCount();
+
+</script>
+</body>
+</html>
