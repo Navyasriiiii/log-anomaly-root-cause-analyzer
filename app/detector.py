@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 
 from app.logging_config import get_logger
 from app.parser import LogRecord
+from app.severity import SeverityRules
 
 logger = get_logger(__name__)
 
@@ -32,6 +33,7 @@ class DetectorConfig:
     min_requests: int = 50               # ignore windows too small to judge
     min_errors: int = 5                  # a couple of errors is not an incident
     clear_after: timedelta = timedelta(seconds=60)  # calm time that ends an episode
+    severity_rules: SeverityRules = field(default_factory=SeverityRules.from_env)
 
     def __post_init__(self) -> None:
         if self.window <= timedelta(0) or self.min_requests < 1:
@@ -49,16 +51,13 @@ class Anomaly:
     threshold: float
     request_count: int            # requests in the window at the peak
     status_counts: dict[int, int]  # 5xx codes in the window at the peak
+    severity_rules: SeverityRules = field(default_factory=SeverityRules)
 
     @property
     def severity(self) -> str:
         if self.anomaly_type == ERROR_RATE:
-            critical, high = 0.25, 0.10
-        else:
-            critical, high = self.threshold * 4, self.threshold * 2
-        if self.observed_value >= critical:
-            return "critical"
-        return "high" if self.observed_value >= high else "medium"
+            return self.severity_rules.for_error_rate(self.observed_value)
+        return self.severity_rules.for_latency(self.observed_value, self.threshold)
 
 
 @dataclass
@@ -176,6 +175,7 @@ class SlidingWindowDetector:
         return Anomaly(
             kind, service, endpoint, episode.start, episode.last_breach,
             episode.peak, threshold, episode.request_count, episode.status_counts,
+            self.config.severity_rules,
         )
 
 

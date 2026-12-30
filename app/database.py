@@ -6,6 +6,7 @@ insert" code, so it still holds if two workers process the same file at once:
   * log_events: one row per (source_uri, line_offset)
   * incidents:  one row per fingerprint
   * checkpoints: one row per source_uri, saved in the same transaction as events
+  * alerts:      one row per incident fingerprint, so one email per incident
 
 SQLite is the default. Set DATABASE_URL to use PostgreSQL, for example
 postgresql+psycopg://user:password@localhost:5432/analyzer
@@ -32,13 +33,16 @@ from sqlalchemy import (
     case,
     create_engine,
     func,
+    or_,
     select,
+    update,
 )
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from sqlalchemy.types import TypeDecorator
 
 from app.logging_config import get_logger
+from app.severity import LEVELS
 
 logger = get_logger(__name__)
 
@@ -130,6 +134,25 @@ class Incident(Base):
     root_cause: Mapped[str] = mapped_column(Text)
     runbook: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now)
+
+
+class IncidentAlert(Base):
+    """Email state for one incident. Kept even if the incident is merged away."""
+
+    __tablename__ = "incident_alerts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # The fingerprint, not incidents.id: SQLite can reuse the id of a deleted row.
+    fingerprint: Mapped[str] = mapped_column(String(64), unique=True)
+    # Set when this incident was merged: the fingerprint of the survivor.
+    merged_into: Mapped[str | None] = mapped_column(String(64), index=True, default=None)
+    # pending | sending | sent | unknown | failed | skipped
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(String(255), default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now, onupdate=utc_now)
+    sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
 
 
 # ---------------------------------------------------------------- connections
@@ -242,16 +265,96 @@ def content_already_processed(session: Session, content_hash: str) -> bool:
     return session.execute(query.limit(1)).first() is not None
 
 
+# ---------------------------------------------------------------- email alerts
+
+def _alerts_for(session: Session, fingerprints: Sequence[str]) -> list[IncidentAlert]:
+    """Alert history of these incidents, including ones merged into them."""
+    query = select(IncidentAlert).where(or_(
+        IncidentAlert.fingerprint.in_(fingerprints),
+        IncidentAlert.merged_into.in_(fingerprints),
+    )).order_by(IncidentAlert.id)
+    return list(session.scalars(query))
+
+
+def queue_alert(session: Session, fingerprint: str) -> None:
+    """Add a pending alert unless this incident already has alert history."""
+    if _alerts_for(session, [fingerprint]):
+        return
+    session.execute(
+        _insert(session, IncidentAlert)
+        .values(fingerprint=fingerprint)
+        .on_conflict_do_nothing(index_elements=["fingerprint"])
+    )
+
+
+def merge_alerts(session: Session, survivor: str, merged: Sequence[str]) -> None:
+    """Link the history of merged incidents to the survivor; allow one email at most."""
+    alerts = _alerts_for(session, [survivor, *merged])
+    for alert in alerts:
+        alert.merged_into = None if alert.fingerprint == survivor else survivor
+    handled = any(a.status in ("sent", "sending", "unknown") for a in alerts)
+    waiting = sorted((a for a in alerts if a.status == "pending"),
+                     key=lambda a: a.fingerprint != survivor)  # survivor's first
+    for alert in waiting if handled else waiting[1:]:
+        alert.status = "skipped"
+    session.flush()
+
+
+def alerts_with_status(session: Session, status: str) -> list[str]:
+    query = select(IncidentAlert.fingerprint).where(IncidentAlert.status == status)
+    return list(session.scalars(query))
+
+
+def pending_alert_ids(session: Session) -> list[int]:
+    query = select(IncidentAlert.id).where(IncidentAlert.status == "pending")
+    return list(session.scalars(query.order_by(IncidentAlert.id)))
+
+
+def claim_alert(session: Session, alert_id: int) -> tuple[IncidentAlert, Incident | None] | None:
+    """Move pending -> sending in one statement, so only one sender can win."""
+    claimed = session.execute(
+        update(IncidentAlert)
+        .where(IncidentAlert.id == alert_id, IncidentAlert.status == "pending")
+        .values(status="sending", attempts=IncidentAlert.attempts + 1)
+    ).rowcount
+    if claimed != 1:
+        return None
+    alert = session.get(IncidentAlert, alert_id)
+    assert alert is not None
+    incident = session.scalars(select(Incident).where(
+        Incident.fingerprint == (alert.merged_into or alert.fingerprint))).first()
+    return alert, incident
+
+
+def finish_alert(session: Session, alert_id: int, status: str, error: str | None) -> None:
+    alert = session.get(IncidentAlert, alert_id)
+    assert alert is not None
+    alert.status = status
+    alert.last_error = error[:255] if error else None
+    if status == "sent":
+        alert.sent_at = utc_now()
+
+
 # --------------------------------------------------------------- SQL reporting
 
-def list_incidents(session: Session, limit: int = 50, offset: int = 0) -> list[Incident]:
+def list_incidents(session: Session, limit: int = 50, offset: int = 0,
+                   severity: str | None = None) -> list[Incident]:
     query = (
         select(Incident)
         .order_by(Incident.window_start.desc(), Incident.id.desc())
         .limit(limit)
         .offset(offset)
     )
+    if severity is not None:
+        query = query.where(Incident.severity == severity)
     return list(session.scalars(query))
+
+
+def severity_counts(session: Session) -> dict[str, int]:
+    """Number of incidents at each level, including levels with none."""
+    query = select(Incident.severity, func.count()).group_by(Incident.severity)
+    found = dict(session.execute(query).all())
+    return {level: found.get(level, 0) for level in LEVELS}
 
 
 def endpoint_summary(session: Session, since: datetime | None = None) -> list[dict[str, Any]]:

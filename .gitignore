@@ -5,3 +5,10 @@ __pycache__/
 *.sqlite3
 .env
 logs/
+
+# Local environments and backups
+venv/
+.venv313/
+backup_before_phase1/
+backup_before_phase2/
+screenshots/

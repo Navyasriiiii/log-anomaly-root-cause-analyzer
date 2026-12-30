@@ -26,6 +26,7 @@ import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.alerts import AlertDispatcher
 from app.correlation import correlate
 from app.database import (content_already_processed, get_checkpoint, insert_events,
                           save_checkpoint, session_scope)
@@ -161,11 +162,13 @@ def _complete_lines(stream: BinaryIO) -> Iterator[tuple[bytes, str]]:
 class IngestionService:
     def __init__(self, factory: sessionmaker[Session], source: LogSource,
                  fallback: LogSource | None = None,
-                 config: DetectorConfig | None = None) -> None:
+                 config: DetectorConfig | None = None,
+                 alerts: AlertDispatcher | None = None) -> None:
         self.factory = factory
         self.source = source
         self.fallback = fallback
         self.config = config or DetectorConfig()
+        self.alerts = alerts
         self._lock = threading.Lock()  # one run at a time within this process
 
     def _list_files(self) -> tuple[str, list[SourceFile]]:
@@ -193,7 +196,10 @@ class IngestionService:
             summary = report.to_dict()
             summary.pop("files")
             logger.info("ingest_complete", extra=summary)
-            return report
+        # Every file has committed by now, and the ingestion lock is released.
+        if self.alerts:
+            self.alerts.dispatch()
+        return report
 
     def _ingest_file(self, source_file: SourceFile) -> FileResult:
         with session_scope(self.factory) as session:
@@ -262,6 +268,8 @@ class IngestionService:
         content_hash = digest.hexdigest()
         result.duplicate_content = content_already_processed(session, content_hash)
         if result.events_added and first and last:
-            result.incidents_created = correlate(session, first, last, self.config)
+            result.incidents_created = correlate(
+                session, first, last, self.config,
+                queue_alerts=self.alerts is not None and self.alerts.enabled)
         save_checkpoint(session, source_file.uri, position, content_hash)
         return result

@@ -10,10 +10,10 @@ import os
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
@@ -22,6 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import database
+from app.alerts import AlertDispatcher, AlertSettings
 from app.ingestion import IngestionService, LocalSource, S3Source
 from app.logging_config import configure_logging, get_logger
 
@@ -35,6 +36,8 @@ class Settings:
     s3_bucket: str | None
     s3_prefix: str
     ingest_interval_seconds: float  # 0 disables automatic ingestion
+    # Off unless given, so tests that build Settings never send real email.
+    alerts: AlertSettings = field(default_factory=AlertSettings)
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -44,6 +47,7 @@ class Settings:
             s3_bucket=os.getenv("LOG_S3_BUCKET") or None,
             s3_prefix=os.getenv("LOG_S3_PREFIX", ""),
             ingest_interval_seconds=float(os.getenv("INGEST_INTERVAL_SECONDS", "0")),
+            alerts=AlertSettings.from_env(),
         )
 
 
@@ -76,10 +80,14 @@ class EndpointSummary(BaseModel):
 
 def build_ingestion_service(settings: Settings, factory: Any) -> IngestionService:
     local = LocalSource(settings.log_dir)
+    if settings.alerts.switched_on and settings.alerts.problems():
+        logger.error("alerts_misconfigured",
+                     extra={"check_variables": settings.alerts.problems()})
+    alerts = AlertDispatcher(factory, settings.alerts)
     if settings.s3_bucket:
         return IngestionService(factory, S3Source(settings.s3_bucket, settings.s3_prefix),
-                                fallback=local)
-    return IngestionService(factory, local)
+                                fallback=local, alerts=alerts)
+    return IngestionService(factory, local, alerts=alerts)
 
 
 async def _poll(service: IngestionService, interval: float) -> None:
@@ -152,9 +160,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/incidents", response_model=list[IncidentOut])
     def incidents(request: Request, limit: int = Query(50, ge=1, le=200),
-                  offset: int = Query(0, ge=0)) -> list[Any]:
+                  offset: int = Query(0, ge=0),
+                  severity: Literal["low", "medium", "high", "critical"] | None = None,
+                  ) -> list[Any]:
         with database.session_scope(request.app.state.factory) as session:
-            return database.list_incidents(session, limit, offset)
+            return database.list_incidents(session, limit, offset, severity)
+
+    @app.get("/metrics/severity")
+    def metrics_severity(request: Request) -> dict[str, int]:
+        with database.session_scope(request.app.state.factory) as session:
+            return database.severity_counts(session)
 
     @app.get("/metrics/summary", response_model=list[EndpointSummary])
     def metrics_summary(

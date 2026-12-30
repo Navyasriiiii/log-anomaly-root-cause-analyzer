@@ -11,13 +11,16 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.database import Incident, LogEvent, insert_incident_if_new
+from app.database import (Incident, LogEvent, insert_incident_if_new, merge_alerts,
+                          queue_alert)
 from app.detector import Anomaly, DetectorConfig, detect
 from app.logging_config import get_logger
 from app.parser import LogRecord
 from app.rca_engine import build_incident
 
 logger = get_logger(__name__)
+
+ALERT_SEVERITIES = ("high", "critical")
 
 
 def _load_records(session: Session, first: datetime, last: datetime,
@@ -61,7 +64,7 @@ def _extend(incident: Incident, others: list[Incident], values: dict) -> None:
     start = min([values["window_start"], incident.window_start, *(o.window_start for o in others)])
     end = max([values["window_end"], incident.window_end, *(o.window_end for o in others)])
     peak = max([incident, *others], key=lambda i: i.observed_value)
-    source = values if values["observed_value"] >= peak.observed_value else {
+    source = values if values["observed_value"] > peak.observed_value else {
         name: getattr(peak, name)
         for name in ("observed_value", "severity", "request_count", "root_cause", "runbook")
     }
@@ -71,7 +74,7 @@ def _extend(incident: Incident, others: list[Incident], values: dict) -> None:
 
 
 def correlate(session: Session, first: datetime, last: datetime,
-              config: DetectorConfig) -> int:
+              config: DetectorConfig, queue_alerts: bool = False) -> int:
     """Detect anomalies touching [first, last]. Returns the number of new incidents."""
     created = 0
     for anomaly in detect(_load_records(session, first, last, config), config):
@@ -81,12 +84,20 @@ def correlate(session: Session, first: datetime, last: datetime,
         matches = _overlapping(session, anomaly, config)
         if matches:
             keep, *extra = matches
+            already_serious = any(i.severity in ALERT_SEVERITIES for i in matches)
             _extend(keep, extra, values)
+            if extra:  # before deleting them, keep their email history
+                merge_alerts(session, keep.fingerprint, [i.fingerprint for i in extra])
+            # Alert only when it RISES to high/critical, so old incidents stay quiet.
+            if queue_alerts and not already_serious and keep.severity in ALERT_SEVERITIES:
+                queue_alert(session, keep.fingerprint)
             for duplicate in extra:  # two incidents now joined by late data
                 session.delete(duplicate)
             session.flush()
         elif insert_incident_if_new(session, values):
             created += 1
+            if queue_alerts and values["severity"] in ALERT_SEVERITIES:
+                queue_alert(session, values["fingerprint"])
             logger.warning("incident_created", extra={
                 "type": anomaly.anomaly_type, "endpoint": anomaly.endpoint,
                 "severity": anomaly.severity})

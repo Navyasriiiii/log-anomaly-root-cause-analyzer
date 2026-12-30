@@ -67,6 +67,8 @@
 
     <section>
       <h2 class="mb-3 text-lg font-semibold">Detected incidents <span id="incident-count" class="text-slate-500"></span></h2>
+      <div id="severity-filter" role="group" aria-label="Filter incidents by severity"
+        class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5"></div>
       <div id="incidents" class="grid gap-4 md:grid-cols-2"></div>
     </section>
   </main>
@@ -158,7 +160,27 @@
       critical: ["bg-red-600 text-white", "border-red-600"],
       high: ["bg-orange-500 text-white", "border-orange-500"],
       medium: ["bg-yellow-300 text-yellow-900", "border-yellow-400"],
+      low: ["bg-sky-200 text-sky-900", "border-sky-400"],
     };
+    let selectedSeverity = "";  // "" shows every level
+
+    // One button per level: it shows the count and filters the list when clicked.
+    function renderSeverityFilter(counts) {
+      const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+      const options = [["", "All", total, "border-slate-400"],
+        ...["critical", "high", "medium", "low"].map(
+          (level) => [level, level, counts[level], SEVERITY[level][1]])];
+      $("severity-filter").replaceChildren(...options.map(([value, label, count, border]) => {
+        const active = value === selectedSeverity;
+        const button = el("button",
+          `cursor-pointer rounded-xl border-l-4 p-3 text-left shadow ${border} ${active ? "bg-slate-900 text-white" : "bg-white hover:bg-slate-50"}`);
+        button.type = "button";
+        button.setAttribute("aria-pressed", String(active));
+        button.append(el("div", "text-xs font-semibold uppercase", label), el("div", "text-2xl font-semibold tabular-nums", count));
+        button.addEventListener("click", () => { selectedSeverity = value; refresh(); });
+        return button;
+      }));
+    }
 
     const formatTime = (value) =>
       new Date(value).toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -197,7 +219,8 @@
       $("incident-count").textContent = `(${items.length}${items.length === 50 ? ", latest 50" : ""})`;
       const cards = items.length
         ? items.map(incidentCard)
-        : [el("p", "rounded-xl bg-white p-6 text-center text-sm text-slate-500 shadow md:col-span-2", "No incidents detected.")];
+        : [el("p", "rounded-xl bg-white p-6 text-center text-sm text-slate-500 shadow md:col-span-2",
+            selectedSeverity ? `No ${selectedSeverity} incidents.` : "No incidents detected.")];
       $("incidents").replaceChildren(...cards);
     }
 
@@ -206,12 +229,15 @@
       const range = $("range").value;
       loadHealth();
       try {
-        const [metrics, incidents] = await Promise.all([
+        const filter = selectedSeverity ? `&severity=${selectedSeverity}` : "";
+        const [metrics, incidents, counts] = await Promise.all([
           getJson(`/metrics/summary${range ? `?window_minutes=${range}` : ""}`),
-          getJson("/incidents?limit=50"),
+          getJson(`/incidents?limit=50${filter}`),
+          getJson("/metrics/severity"),
         ]);
         if (load !== latestLoad) return;
         renderMetrics(metrics);
+        renderSeverityFilter(counts);
         renderIncidents(incidents);
         $("error").classList.add("hidden");
         $("updated").textContent = `· updated ${new Date().toLocaleTimeString()}`;

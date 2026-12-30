@@ -40,7 +40,8 @@ docker run --rm -p 8000:8000 \
 |---|---|---|
 | GET | `/health` | Checks the database; returns 503 if unavailable |
 | POST | `/ingest` | Processes new log lines |
-| GET | `/incidents?limit=&offset=` | Incidents, newest first |
+| GET | `/incidents?limit=&offset=&severity=` | Incidents, newest first; optional `low`, `medium`, `high` or `critical` |
+| GET | `/metrics/severity` | Number of incidents at each severity |
 | GET | `/metrics/summary?window_minutes=` | Per-endpoint requests, 5xx rate, average and p95 latency |
 | GET | `/dashboard` | Opens the monitoring dashboard |
 ## Dashboard
@@ -118,6 +119,55 @@ sequenceDiagram
 | Minimum traffic | 50 requests in the window |
 | End of an episode | 60 seconds without a breach |
 
+## Severity rules
+
+Severity shows how far past its limit an incident's peak went.
+
+| Severity | 5xx error rate | p95 latency |
+|---|---|---|
+| low | above 5%, below 7.5% | above 500 ms, below 750 ms |
+| medium | 7.5% to below 10% | 750 ms to below 1000 ms |
+| high | 10% to below 25% | 1000 ms to below 2000 ms |
+| critical | 25% or more | 2000 ms or more |
+
+These are chosen defaults, not an industry standard. Change them with
+environment variables, then restart the app:
+
+| Variable | Default |
+|---|---|
+| `SEVERITY_ERROR_MEDIUM_PCT` | `7.5` |
+| `SEVERITY_ERROR_HIGH_PCT` | `10` |
+| `SEVERITY_ERROR_CRITICAL_PCT` | `25` |
+| `SEVERITY_LATENCY_MEDIUM_MULTIPLE` | `1.5` |
+| `SEVERITY_LATENCY_HIGH_MULTIPLE` | `2` |
+| `SEVERITY_LATENCY_CRITICAL_MULTIPLE` | `4` |
+
+Latency values are multiples of the 500 ms limit. New rules apply to new
+incidents, and to an existing one only if its peak gets worse.
+
+## Email alerts
+
+A new HIGH or CRITICAL incident, or one that rises to that level, sends one
+email. LOW and MEDIUM never do. Alerts are off by default.
+
+| Variable | Meaning |
+|---|---|
+| `ALERTS_ENABLED` | `true` to turn alerts on |
+| `SMTP_HOST` | For Gmail: `smtp.gmail.com` |
+| `SMTP_PORT` | `587` (STARTTLS) or `465` (SSL) |
+| `SMTP_EMAIL` | Sending address and login |
+| `SMTP_APP_PASSWORD` | App password, not your normal password |
+| `ALERT_RECIPIENT` | Address that receives alerts |
+
+Set them in the terminal that starts the app. A `.env` file is not read.
+Send one test email with `python scripts/send_test_email.py`.
+
+- Incidents found while alerts are off are not emailed later.
+- Failed sends are retried at later ingestions, up to 5 attempts.
+- If the connection drops while sending, or the app stops at that moment, the
+  alert is left `unknown` or `sending` and is not resent. Check the inbox.
+- The history is in the `incident_alerts` table.
+
 ## Design decisions and trade-offs
 
 | Decision | Why | Cost / alternative |
@@ -163,4 +213,4 @@ The second command **drops the tables** in that database, so use a disposable on
 - An incident is not withdrawn if later data from another file lowers the rate.
 - Tables are created at startup; a real deployment would use Alembic migrations.
 - Old events are never purged; add a retention job.
-- No alert delivery yet; Amazon SNS would be the natural next step.
+- Alerts are email only, and are retried only when ingestion runs.
